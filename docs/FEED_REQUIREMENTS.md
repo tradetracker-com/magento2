@@ -1,6 +1,6 @@
 # Feed Requirements
 
-Required and recommended product attributes for your [TradeTracker](https://www.magmodules.eu/magento2-tradetracker-feed-and-pixel.html) product feed. This guide explains what TradeTracker expects and how to configure each attribute in the extension.
+Required and recommended product attributes for your [TradeTracker](https://www.magmodules.eu/magento2-tradetracker-plugin.html) product feed. This guide explains what TradeTracker expects and how to configure each attribute in the extension.
 
 ---
 
@@ -174,7 +174,7 @@ Before submitting your feed:
 ## Need More Help?
 
 **Documentation:**
-- [All Help Articles](https://www.magmodules.eu/help/magento2-tradetracker-feed-and-pixel.html) - Complete documentation overview
+- [All Help Articles](https://www.magmodules.eu/help/magento2-tradetracker-plugin.html) - Complete documentation overview
 
 **Support:**
 - [Contact Support](https://www.magmodules.eu/support) - Get help from our team

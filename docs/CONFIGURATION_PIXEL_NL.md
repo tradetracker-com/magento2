@@ -1,6 +1,6 @@
 # Algemene Configuratie
 
-Volledige referentie voor [TradeTracker](https://www.magmodules.nl/magento2-tradetracker-feed-and-pixel.html) Algemene instellingen inclusief credentials, conversion pixel, DirectLinking en debug opties.
+Volledige referentie voor [TradeTracker](https://www.magmodules.nl/magento2-tradetracker-plugin.html) Algemene instellingen inclusief credentials, conversion pixel, DirectLinking en debug opties.
 
 **Locatie:** Winkels > Configuratie > TradeTracker > General
 
@@ -182,7 +182,7 @@ Klik op de **Download Log** knop in de admin om log bestanden direct op te halen
 ## Meer Hulp Nodig?
 
 **Documentatie:**
-- [Alle Help Artikelen](https://www.magmodules.nl/help/magento2-tradetracker-feed-and-pixel.html) - Compleet documentatie overzicht
+- [Alle Help Artikelen](https://www.magmodules.nl/help/magento2-tradetracker-plugin.html) - Compleet documentatie overzicht
 
 **Support:**
 - [Contact Opnemen](https://www.magmodules.nl/support) - Hulp van ons team
