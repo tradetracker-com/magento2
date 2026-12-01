@@ -58,7 +58,13 @@ class Price
 
     private ?string $currecy = null;
 
-    /** @var array<int|string, float> */
+    /**
+     * The amount the tax percentage of a tax class is read from. Magento answers in cents, so on
+     * this amount a rate keeps three decimals: 8.875% reads as 10887.50.
+     */
+    private const TAX_PROBE = 10000.0;
+
+    /** @var array<int, array<int, float>> tax class => amount in cents => that amount including tax */
     private array $taxClasses = [];
 
     private ?string $bundlePriceType = null;
@@ -104,7 +110,8 @@ class Price
         $this->bundlePriceType = $bundlePriceType;
         $this->configurablePriceType = $configurablePriceType;
         // Fallback to 1 when no exchange rate is set, otherwise every price becomes 0.
-        $rate = $store->getBaseCurrency()->getRate($this->currecy) ?: 1;
+        // The resource model hands the rate back as a numeric string.
+        $rate = (float)($store->getBaseCurrency()->getRate($this->currecy) ?: 1);
 
         foreach ($this->products as $product) {
             // Every price lives in a property of this class, and the per-type setters return early
@@ -113,21 +120,20 @@ class Price
             // product was published with the price of whichever product came before it in the batch.
             $this->resetPrices();
             $this->setPrices($product, $this->groupedPriceType, $this->bundlePriceType);
-            $percent = $this->getPercentage($product, $store);
 
             $result[$product->getId()] = [
-                'price' => $this->round($percent * $this->price),
+                'price' => $this->withTax($this->price, $product, $store, $rate),
                 'price_ex' => $this->round($this->price * $rate),
-                'final_price' => $this->round($this->finalPrice ? $percent * $this->finalPrice : null),
+                'final_price' => $this->withTax($this->finalPrice, $product, $store, $rate),
                 'final_price_ex' => $this->round($this->finalPrice * $rate),
-                'sales_price' => $this->round($this->salesPrice ? $percent * $this->salesPrice : null),
-                'min_price' => $this->round($this->minPrice ? $percent * $this->minPrice : null),
-                'max_price' => $this->round($this->maxPrice ? $percent * $this->maxPrice : null),
-                'special_price' => $this->round($this->specialPrice ? $percent * $this->specialPrice : null),
-                'total_price' => $this->round($this->totalPrice ? $percent * $this->totalPrice : null),
+                'sales_price' => $this->withTax($this->salesPrice, $product, $store, $rate),
+                'min_price' => $this->withTax($this->minPrice, $product, $store, $rate),
+                'max_price' => $this->withTax($this->maxPrice, $product, $store, $rate),
+                'special_price' => $this->withTax($this->specialPrice, $product, $store, $rate),
+                'total_price' => $this->withTax($this->totalPrice, $product, $store, $rate),
                 'sales_date_range' => $this->getSpecialPriceDateRang($product),
                 'discount_perc' => $this->getDiscountPercentage(),
-                'tax' => abs(1 - ($percent / $rate)) * 100,
+                'tax' => abs($this->getTaxPrice($product, self::TAX_PROBE, $store) / self::TAX_PROBE - 1) * 100,
                 'currency' => $this->currecy
             ];
         }
@@ -486,62 +492,61 @@ class Price
     }
 
     /**
-     * Calculate price multiplier including tax adjustments and currency rate differences.
-     * Returns a float multiplier based on the processed price (incl. tax) and original price,
-     * potentially adjusted for base-to-store currency conversion.
+     * A price in the store currency including tax, as the store page shows it.
      *
-     * @param Product $product The product for which to calculate the price multiplier.
-     * @param StoreInterface $store The store context used to resolve tax and currency.
-     * @return float The price multiplier relative to base price.
+     * Converted first and taxed second, which is the order Magento prices a store in another
+     * currency in. A product without a price of its own publishes none.
+     *
+     * @param float|null $price
+     * @param Product $product
+     * @param StoreInterface $store
+     * @param float $rate exchange rate from the base to the store currency
+     * @return float|null
      */
-    private function getPercentage(Product $product, StoreInterface $store): float
+    private function withTax(?float $price, Product $product, StoreInterface $store, float $rate): ?float
     {
         if ($this->price == 0.0) {
-            return 0;
+            return null;
         }
 
-        $taxClassId = (int)$product->getTaxClassId();
-        if (isset($this->taxClasses[$taxClassId])) {
-            return $this->taxClasses[$taxClassId];
-        }
+        $converted = $this->round($price ? $price * $rate : null);
 
-        $processed = $this->processPrice($product, (float)$this->price, $store);
-        $percent = round($processed / $this->price, 2);
-
-        // Adjust for currency difference
-        if ($store->getBaseCurrencyCode() !== $this->currecy) {
-            $rate = $store->getBaseCurrency()->getRate($this->currecy);
-            if ($rate > 0) {
-                $percent *= $rate;
-            }
-        }
-
-        $this->taxClasses[$taxClassId] = $percent;
-        return $percent;
+        return $converted === null ? null : $this->round($this->getTaxPrice($product, $converted, $store));
     }
 
     /**
-     * Get product price with or without tax
+     * An amount including tax, worked out by Magento itself: the call the store page makes, so the
+     * feed follows every tax setting and rounds where the store rounds.
+     *
+     * A factor per tax class does not: 49.50 * 1.21 is 59.894999999999996 as a float, which PHP
+     * 8.4 rounds to 59.89 where Magento adds 10.40 tax and shows 59.90. Asked once per tax class
+     * and amount in a batch, as the same prices come back product after product.
      *
      * @param Product $product
-     * @param float $price inputted product price
-     * @param StoreInterface|null $store
+     * @param float $price
+     * @param StoreInterface $store
      * @return float
      */
-    private function processPrice(Product $product, float $price, ?StoreInterface $store): float
+    private function getTaxPrice(Product $product, float $price, StoreInterface $store): float
     {
-        // The helper takes a Store or a store id, not the interface Magento hands us here.
-        $storeArg = $store instanceof Store ? $store : ($store !== null ? (int)$store->getId() : null);
+        $taxClassId = (int)$product->getTaxClassId();
+        $cents = (int)round($price * 100);
 
-        return (float)$this->catalogHelper->getTaxPrice(
-            $product,
-            $price,
-            true,
-            null,
-            null,
-            null,
-            $storeArg
-        );
+        if (!isset($this->taxClasses[$taxClassId][$cents])) {
+            // The helper takes a Store or a store id, not the interface Magento hands us here.
+            $storeArg = $store instanceof Store ? $store : (int)$store->getId();
+            $this->taxClasses[$taxClassId][$cents] = (float)$this->catalogHelper->getTaxPrice(
+                $product,
+                $price,
+                true,
+                null,
+                null,
+                null,
+                $storeArg
+            );
+        }
+
+        return $this->taxClasses[$taxClassId][$cents];
     }
 
     /**

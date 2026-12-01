@@ -191,6 +191,72 @@ class ActionProcessorTest extends TestCase
         self::assertStringNotContainsString('&amp;', $description);
     }
 
+    /**
+     * Page Builder's "HTML Code" element stores its markup encoded and decodes it on the
+     * storefront only. The block boundaries were looked for before anything was decoded, so none
+     * matched, and removeTags() then decoded and stripped the tags in one go. This is such a
+     * description as the AttributeMapper hands it over: line breaks flattened to spaces, and the
+     * text's own entities encoded once more.
+     */
+    public function testAnEncodedPageBuilderHtmlElementKeepsItsStructure(): void
+    {
+        $html = '<div data-content-type="html" data-appearance="default" data-element="main">'
+            . '&lt;ul&gt; &lt;li&gt;Fits any frame&lt;/li&gt; '
+            . '&lt;li&gt;Ships assembled&lt;/li&gt; &lt;/ul&gt; '
+            . '&lt;p&gt;Looking for a sturdy carrier?&lt;/p&gt; '
+            . '&lt;h3&gt;CITY, TRAIL OR TOUR&lt;/h3&gt; '
+            . '&lt;p&gt;By Salt&amp;amp;Pepper&amp;nbsp;in three sizes.&lt;/p&gt;</div>';
+
+        $description = $this->processor->cleanupDescription($html);
+
+        self::assertSame(
+            "- Fits any frame\n- Ships assembled\n\n"
+            . "Looking for a sturdy carrier?\n\n"
+            . "CITY, TRAIL OR TOUR\n\n"
+            . "By Salt&Pepper\u{00A0}in three sizes.",
+            $description
+        );
+    }
+
+    /**
+     * Without any whitespace between the encoded tags the element still needs its boundaries.
+     */
+    public function testEncodedBlocksWithoutWhitespaceAreNotGlued(): void
+    {
+        $description = $this->processor->cleanupDescription(
+            '&lt;h3&gt;ON THE ROAD&lt;/h3&gt;&lt;p&gt;The easy way.&lt;/p&gt;&lt;p&gt;Important&lt;/p&gt;'
+        );
+
+        self::assertSame("ON THE ROAD\n\nThe easy way.\n\nImportant", $description);
+    }
+
+    /**
+     * The AttributeMapper hands a source line break over as a space. Behind a block boundary that
+     * space must not open the next line.
+     */
+    public function testALineDoesNotStartWithTheSpaceOfASourceLineBreak(): void
+    {
+        self::assertSame(
+            "Regel een\nRegel twee\nRegel drie",
+            $this->processor->cleanupDescription('Regel een<br /> Regel twee<br> Regel drie')
+        );
+        self::assertSame(
+            "Blok een\nBlok twee\nBlok drie",
+            $this->processor->cleanupDescription('<div>Blok een</div> <div>Blok twee</div> <div>Blok drie</div>')
+        );
+    }
+
+    /**
+     * Only what has the shape of a tag is decoded ahead of the block handling: an encoded
+     * comparison in the text is text, and must not swallow the rest of the sentence.
+     */
+    public function testAnEncodedComparisonIsNotTakenForATag(): void
+    {
+        $description = $this->processor->cleanupDescription('<p>Load &lt; 70 kg &gt; 60 kg</p>');
+
+        self::assertSame('Load < 70 kg > 60 kg', $description);
+    }
+
     public function testADescriptionWithEscapedStyleMarkupIsAlsoCleaned(): void
     {
         $description = $this->processor->cleanupDescription('Before&lt;style&gt;.x{color:red}&lt;/style&gt;After');
@@ -476,8 +542,13 @@ class FilterManagerStub extends FilterManager
     {
     }
 
+    /**
+     * Magento\Framework\Filter\RemoveTags decodes the five special characters before it strips,
+     * so an encoded tag is removed too. A stub that only strips would hide every bug in the order
+     * the processor decodes and splits in.
+     */
     public function removeTags(string $value): string
     {
-        return strip_tags($value);
+        return strip_tags(htmlspecialchars_decode($value));
     }
 }

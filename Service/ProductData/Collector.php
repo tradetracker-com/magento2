@@ -220,7 +220,7 @@ class Collector
         ];
 
         foreach (['configurable', 'grouped', 'bundle'] as $type) {
-            if ($extraParameters['behaviour'][$type]['use_parent_url']) {
+            if ($this->parentUrlMode($extraParameters['behaviour'][$type]['use_parent_url'])->usesParentUrl()) {
                 $parentAttributes[$type][] = self::ATTR_URL;
             }
             if ($extraParameters['behaviour'][$type]['use_parent_images']) {
@@ -260,7 +260,8 @@ class Collector
         // once, in ChildSelection; this method only wires up what a child inherits.
         $behaviour = $extraParameters['behaviour'][$parentType];
 
-        if (!$behaviour['use_parent_attributes'] && !$behaviour['use_parent_url'] && !$behaviour['use_parent_images']) {
+        $usesParentUrl = $this->parentUrlMode($behaviour['use_parent_url'])->usesParentUrl();
+        if (!$behaviour['use_parent_attributes'] && !$usesParentUrl && !$behaviour['use_parent_images']) {
             return;
         }
 
@@ -306,6 +307,14 @@ class Collector
                 if ($parentId !== null && isset($data[$parentId])) {
                     $data[$productId]['parent_id'] = $parentId;
                     $data[$productId]['parent_title'] = $data[$parentId]['title'] ?? null;
+                    $this->inheritUrlWithoutRewrite(
+                        $data,
+                        $productId,
+                        $parentId,
+                        $configKeys,
+                        $extraParameters,
+                        $storeId
+                    );
                 }
             }
 
@@ -333,6 +342,60 @@ class Collector
             $this->setImageLogic($data, $productId, $extraParameters);
             $this->setCategoryLogic($data, $productId, $extraParameters);
         }
+    }
+
+    /**
+     * Give a child the parent's URL when it has none of its own.
+     *
+     * Without a rewrite the URL collector falls back on catalog/product/view/id/<id>, and that
+     * page does not exist for a product that is not visible on its own: the link answers 404.
+     * A variant is in the feed to be bought through its parent, so that is where it points.
+     *
+     * Only when the child has nothing: a child that does have a rewrite keeps its own page, and
+     * "Use Parent Data for Simples" stays what it is, a choice about children that do.
+     *
+     * The parent's link is taken even when it is the id pattern as well, which is what a store
+     * view without rewrites gives it. That link resolves: a parent is visible on its own, which
+     * is exactly why its children are not.
+     *
+     * @param array<int, array> &$data
+     * @param int $productId
+     * @param int $parentId
+     * @param array $configKeys
+     * @param array $extraParameters
+     * @param int $storeId
+     */
+    private function inheritUrlWithoutRewrite(
+        array &$data,
+        int $productId,
+        int $parentId,
+        array $configKeys,
+        array $extraParameters,
+        int $storeId
+    ): void {
+        if (empty($data[$productId]['url_is_fallback'])) {
+            return;
+        }
+
+        if (!isset($data[$parentId][self::ATTR_URL])) {
+            return;
+        }
+
+        $data[$productId][self::ATTR_URL] = $data[$parentId][self::ATTR_URL];
+        unset($data[$productId]['url_is_fallback']);
+
+        $this->appendConfigKeyUrl($data, $productId, $parentId, $configKeys, $extraParameters, $storeId);
+    }
+
+    /**
+     * Read the stored option as what it means, falling back on No for anything unknown.
+     *
+     * @param mixed $value
+     * @return ParentUrlMode
+     */
+    private function parentUrlMode($value): ParentUrlMode
+    {
+        return ParentUrlMode::tryFrom((int)$value) ?? ParentUrlMode::No;
     }
 
     /**
@@ -446,7 +509,8 @@ class Collector
         int $storeId
     ): void {
         $parentType = $data[$parentId]['type_id'] ?? '';
-        if (($extraParameters['behaviour'][$parentType]['use_parent_url'] ?? 0) == 1) {
+        $mode = $this->parentUrlMode($extraParameters['behaviour'][$parentType]['use_parent_url'] ?? 0);
+        if ($mode === ParentUrlMode::AutoLink) {
             $suffix = $this->getConfigKeySuffix($configKeys, $productId, $parentId, $storeId);
             if ($suffix !== null) {
                 $data[$productId][self::ATTR_URL] .= $suffix;

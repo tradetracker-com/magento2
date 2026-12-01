@@ -160,6 +160,13 @@ class ActionProcessor
      */
     public function cleanupDescription(string $data): string
     {
+        // Page Builder's "HTML Code" element stores its markup encoded (&lt;li&gt;) and decodes it
+        // only on the storefront. Left encoded, none of the block boundaries below matched, and
+        // removeTags() decoded and stripped the tags in one go: a description in that element
+        // came out as "Fits any frameShips assembled". Only what has the shape of a tag is
+        // decoded here; a "5 &lt; 6" in the text stays text.
+        $data = preg_replace('/&lt;(\/?[a-z][a-z0-9]*(?:\s[^<>]*?)?\/?)&gt;/i', '<$1>', $data) ?? $data;
+
         // The line break belongs on the opening tag: a list item is often left unclosed (the Luma
         // sample data writes <ul><li>a<li>b</ul>), and hanging the break on </li> glued those into
         // "sand fill.- Two handles.- 15 lbs.".
@@ -173,7 +180,7 @@ class ActionProcessor
 
         $data = preg_replace('/{{.*?}}/', '', $data) ?? $data;
 
-        $data = preg_replace('/&lt;style\b[^&gt;]*&gt;.*?&lt;\/style&gt;/is', '', $data) ?? $data;
+        // An encoded <style> block was decoded above, so this one pattern covers both.
         $data = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $data) ?? $data;
 
         $data = $this->filterManager->removeTags($data);
@@ -196,6 +203,9 @@ class ActionProcessor
         // A closed list item leaves the source's own newline in front of the next bullet.
         $data = preg_replace('/(?:' . PHP_EOL . '[ \t]*){2,}- /', PHP_EOL . '- ', $data) ?? $data;
         $data = preg_replace('/[ \t]+(?=' . PHP_EOL . ')/', '', $data) ?? $data;
+        // A source line break arrives here as a space. After a block boundary it would open the
+        // next line: "one<br>\ntwo" came out as "one\n two".
+        $data = preg_replace('/(?<=' . PHP_EOL . ')[ \t]+/', '', $data) ?? $data;
         $data = preg_replace('/(?:' . PHP_EOL . '){3,}/', PHP_EOL . PHP_EOL, $data) ?? $data;
         return trim($data, PHP_EOL);
     }
