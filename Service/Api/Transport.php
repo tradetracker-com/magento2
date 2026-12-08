@@ -72,6 +72,7 @@ class Transport
             // Accept every encoding curl knows and let it decompress; this replaces the gzip
             // compression the SOAP client used to negotiate itself.
             CURLOPT_ENCODING => '',
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
         ]);
         $curl->setHeaders($headers);
 

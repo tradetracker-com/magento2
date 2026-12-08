@@ -25,7 +25,8 @@ use TradeTracker\Connect\Exception\ApiUnavailableException;
  */
 class Wsdl
 {
-    public const URL = 'http://ws.tradetracker.com/soap/merchant?wsdl';
+    public const URL = 'https://ws.tradetracker.com/soap/merchant?wsdl';
+    public const LOCATION = 'https://ws.tradetracker.com/soap/merchant';
     public const FILE = 'tradetracker/merchant.wsdl';
     public const TTL = 86400;
 
@@ -67,6 +68,10 @@ class Wsdl
         return $directory->getAbsolutePath(self::FILE);
     }
 
+    /**
+     * A copy younger than the TTL, unless it names an http endpoint: that is the copy 1.10.0 fetched
+     * over http, replaced on the first call instead of a day later.
+     */
     private function isFresh(Filesystem\Directory\WriteInterface $directory): bool
     {
         if (!$directory->isFile(self::FILE)) {
@@ -74,10 +79,13 @@ class Wsdl
         }
         try {
             $modified = (int)($directory->stat(self::FILE)['mtime'] ?? 0);
+            if ($this->dateTime->gmtTimestamp() - $modified >= self::TTL) {
+                return false;
+            }
+
+            return !str_contains($directory->readFile(self::FILE), 'location="http://');
         } catch (FileSystemException $e) {
             return false;
         }
-
-        return $this->dateTime->gmtTimestamp() - $modified < self::TTL;
     }
 }

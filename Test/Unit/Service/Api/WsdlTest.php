@@ -29,6 +29,7 @@ use TradeTracker\Connect\Service\Api\Wsdl;
 class WsdlTest extends TestCase
 {
     private const NOW = 1_700_000_000;
+    private const HTTPS_WSDL = '<definitions><soap:address location="https://ws.tradetracker.com/soap/merchant" /></definitions>';
 
     private WriteInterface&MockObject $directory;
     private Transport&MockObject $transport;
@@ -98,10 +99,26 @@ class WsdlTest extends TestCase
         self::assertSame('/var/tradetracker/merchant.wsdl', $this->wsdl()->path(3));
     }
 
-    private function copy(int $mtime): void
+    public function testTheWsdlAndTheEndpointAreHttps(): void
+    {
+        self::assertStringStartsWith('https://', Wsdl::URL);
+        self::assertStringStartsWith('https://', Wsdl::LOCATION);
+    }
+
+    public function testACopyThatNamesAnHttpEndpointIsReplacedBeforeItsDayIsOver(): void
+    {
+        $this->copy(self::NOW - 100, '<definitions><soap:address location="http://ws.tradetracker.com/soap/merchant" /></definitions>');
+        $this->transport->expects(self::once())->method('get')->with(Wsdl::URL, 3)->willReturn(new Response(self::HTTPS_WSDL));
+        $this->directory->expects(self::once())->method('writeFile')->with(Wsdl::FILE, self::HTTPS_WSDL);
+
+        self::assertSame('/var/tradetracker/merchant.wsdl', $this->wsdl()->path(3));
+    }
+
+    private function copy(int $mtime, string $content = self::HTTPS_WSDL): void
     {
         $this->directory->method('isFile')->with(Wsdl::FILE)->willReturn(true);
         $this->directory->method('stat')->with(Wsdl::FILE)->willReturn(['mtime' => $mtime]);
+        $this->directory->method('readFile')->with(Wsdl::FILE)->willReturn($content);
     }
 
     private function wsdl(): Wsdl

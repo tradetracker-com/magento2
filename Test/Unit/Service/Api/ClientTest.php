@@ -55,6 +55,18 @@ class ClientTest extends TestCase
         self::assertSame(7, $this->requests[0]['timeout']);
     }
 
+    public function testAFixedLocationWinsOverTheAddressInTheWsdl(): void
+    {
+        $client = $this->client(
+            [new Response(sprintf(self::ENVELOPE, '<ns1:authenticateResponse/>'))],
+            ['location' => 'https://fixed.test/soap']
+        );
+
+        $client->__soapCall('authenticate', [42, 'secret']);
+
+        self::assertSame('https://fixed.test/soap', $this->requests[0]['url'], 'the fixture WSDL names http://fixture.test/soap');
+    }
+
     public function testAFaultInTheAnswerIsASoapFault(): void
     {
         $fault = '<SOAP-ENV:Fault><faultcode>Client</faultcode><faultstring>Failed to authenticate.</faultstring></SOAP-ENV:Fault>';
@@ -67,8 +79,9 @@ class ClientTest extends TestCase
 
     /**
      * @param Response[] $answers one per request, in order
+     * @param array<string, mixed> $options SOAP options on top of the defaults
      */
-    private function client(array $answers): Client
+    private function client(array $answers, array $options = []): Client
     {
         $transport = $this->createMock(Transport::class);
         $transport->method('post')->willReturnCallback(
@@ -79,6 +92,6 @@ class ClientTest extends TestCase
             }
         );
 
-        return new Client($transport, 7, __DIR__ . '/fixtures/fixture.wsdl', ['exceptions' => true, 'cache_wsdl' => WSDL_CACHE_NONE]);
+        return new Client($transport, 7, __DIR__ . '/fixtures/fixture.wsdl', $options + ['exceptions' => true, 'cache_wsdl' => WSDL_CACHE_NONE]);
     }
 }

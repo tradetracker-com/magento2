@@ -85,6 +85,7 @@ class Adapter
                     'exceptions' => true,
                     'cache_wsdl' => WSDL_CACHE_BOTH,
                     'connection_timeout' => $timeout,
+                    'location' => Wsdl::LOCATION,
                 ],
             ]);
             $client->__soapCall('authenticate', [
