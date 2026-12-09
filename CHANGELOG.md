@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.10.1]
+
+**Bugfixes:**
+* Security fix: the connection to the TradeTracker API uses HTTPS throughout. The WSDL and every request go over HTTPS, and the endpoint is fixed in the module.
+* Fixed a log line that contains markup being rendered as markup in the Debug Log and Error Log windows. A log line is shown as text.
+* Fixed "Use Parent URL for Simples" putting the attribute hash on the wrong choice. "Yes" now publishes a variant on its parent's page and "Yes, with Auto-Link" adds the hash that selects the variant; the hash sat on "Yes" and was missing from "Yes, with Auto-Link".
+* Fixed a variant without a page of its own being published with a link that answers 404. A product that is not visible on its own and has no URL rewrite now takes the link of its parent.
+* Fixed the available quantity ignoring what is already sold. With Multi Source Inventory the quantity in the feed is the stock minus the reservations of placed orders; it was always the full stock.
+* Fixed the text of Page Builder's "HTML Code" element reaching the feed glued together. The encoded markup is decoded before it is cleaned up and a line break becomes a space, so list items and paragraphs stay apart.
+* Fixed prices including tax differing from the price the store shows by a cent. The feed asks Magento for every amount instead of multiplying by a factor of its own, and a tax rate with a fraction is applied as it is.
+* Fixed broken links to the help pages in the documentation.
+
+**Tests:**
+* 80 end-to-end tests on Magento 2.4.7 and 2.4.9, 2 of them new, and 319 unit tests, 39 of them new, with architecture checks on the admin script and the changelog.
+
+**Compatibility:**
+* Magento 2.4.x and up
+* PHP 8.2 and up
+
 ## [1.10.0]
 
 **Features:**
