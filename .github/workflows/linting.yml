@@ -1,31 +1,48 @@
 name: Lint PHP files
 on:
-  push:
-    paths:
-      - '**/*.php'
-      - '**/*.phtml'
   pull_request:
     paths:
+      - '.github/workflows/linting.yml'
       - '**/*.php'
       - '**/*.phtml'
 
+permissions:
+  contents: read
+
+# A new push supersedes the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# One matrix job on setup-php instead of a Docker action per version: that action built its
+# image on every run, and a build that stalled held a check for 45 minutes. The job names stay
+# php-82 ... so a required check keeps its name.
 jobs:
-  php-82:
+  lint:
+    name: ${{ matrix.job }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { job: php-82, php: '8.2' }
+          - { job: php-83, php: '8.3' }
+          - { job: php-84, php: '8.4' }
+          - { job: php-85, php: '8.5' }
     steps:
-      - uses: prestashop/github-action-php-lint/8.2@v2.3.1
+      - uses: actions/checkout@v5
 
-  php-83:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: prestashop/github-action-php-lint/8.3@v2.3.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
 
-  php-84:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: prestashop/github-action-php-lint/8.4@v2.3.1
-
-  php-85:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: prestashop/github-action-php-lint/8.5@master
+      - name: Lint
+        run: |
+          find . -type f \( -name '*.php' -o -name '*.phtml' \) \
+              -not -path './vendor/*' -not -path './Test/vendor/*' -not -path '*/node_modules/*' -print0 \
+            | xargs -0 -n1 -P4 sh -c 'php -d log_errors=0 -d display_errors=1 -l "$0" || exit 1' > /tmp/lint.out 2>&1 \
+            || { grep -v '^No syntax errors' /tmp/lint.out; exit 1; }
+          echo "$(wc -l < /tmp/lint.out) files lint clean on PHP ${{ matrix.php }}"

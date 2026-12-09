@@ -34,9 +34,19 @@ class TransportTest extends TestCase
             static fn (array $options) => $options[CURLOPT_CONNECTTIMEOUT] === 3 && $options[CURLOPT_ENCODING] === ''
         ));
         $curl->expects(self::once())->method('setHeaders')->with(['SOAPAction' => '"x"']);
-        $curl->expects(self::once())->method('post')->with('http://ws/', '<req/>');
+        $curl->expects(self::once())->method('post')->with('https://ws/', '<req/>');
 
-        self::assertSame('<Envelope/>', $this->transport($curl)->post('http://ws/', '<req/>', ['SOAPAction' => '"x"'], 3)->body);
+        self::assertSame('<Envelope/>', $this->transport($curl)->post('https://ws/', '<req/>', ['SOAPAction' => '"x"'], 3)->body);
+    }
+
+    public function testCurlIsLimitedToHttps(): void
+    {
+        $curl = $this->curl(200, '<Envelope/>');
+        $curl->expects(self::once())->method('setOptions')->with(self::callback(
+            static fn (array $options) => $options[CURLOPT_PROTOCOLS] === CURLPROTO_HTTPS
+        ));
+
+        $this->transport($curl)->post('https://ws/', '', [], 3);
     }
 
     public function testCookiesGoOutWithTheRequestAndComeBackFromTheAnswer(): void
@@ -44,7 +54,7 @@ class TransportTest extends TestCase
         $curl = $this->curl(200, '<Envelope/>', ['PHPSESSID' => 'abc123', 'other' => 'x']);
         $curl->expects(self::once())->method('setCookies')->with(['PHPSESSID' => 'abc123']);
 
-        $response = $this->transport($curl)->post('http://ws/', '<req/>', [], 3, ['PHPSESSID' => 'abc123']);
+        $response = $this->transport($curl)->post('https://ws/', '<req/>', [], 3, ['PHPSESSID' => 'abc123']);
 
         self::assertInstanceOf(Response::class, $response);
         self::assertSame(['PHPSESSID' => 'abc123', 'other' => 'x'], $response->cookies);
@@ -57,7 +67,7 @@ class TransportTest extends TestCase
             static fn (array $options) => $options[CURLOPT_CONNECTTIMEOUT] === 5
         ));
 
-        $this->transport($curl)->post('http://ws/', '', [], 30);
+        $this->transport($curl)->post('https://ws/', '', [], 30);
     }
 
     public function testNoAnswerWithinTheTimeoutIsUnavailable(): void
@@ -67,28 +77,28 @@ class TransportTest extends TestCase
 
         $this->expectException(ApiUnavailableException::class);
         $this->expectExceptionMessage('within 3 seconds: Operation timed out');
-        $this->transport($curl)->post('http://ws/', '', [], 3);
+        $this->transport($curl)->post('https://ws/', '', [], 3);
     }
 
     public function testASoapFaultOnHttp400IsHandedToTheSoapClient(): void
     {
-        self::assertSame(self::FAULT, $this->transport($this->curl(400, self::FAULT))->post('http://ws/', '', [], 3)->body);
+        self::assertSame(self::FAULT, $this->transport($this->curl(400, self::FAULT))->post('https://ws/', '', [], 3)->body);
     }
 
     public function testAGatewayPageInsteadOfXmlIsUnavailable(): void
     {
         $this->expectException(ApiUnavailableException::class);
         $this->expectExceptionMessage('HTTP 502 without a SOAP document');
-        $this->transport($this->curl(502, '<html><body>Bad Gateway</body></html>'))->post('http://ws/', '', [], 3);
+        $this->transport($this->curl(502, '<html><body>Bad Gateway</body></html>'))->post('https://ws/', '', [], 3);
     }
 
     public function testGetFetchesTheWsdl(): void
     {
         $curl = $this->curl(200, '<definitions/>');
-        $curl->expects(self::once())->method('get')->with('http://ws/?wsdl');
+        $curl->expects(self::once())->method('get')->with('https://ws/?wsdl');
         $curl->expects(self::never())->method('post');
 
-        self::assertSame('<definitions/>', $this->transport($curl)->get('http://ws/?wsdl', 3)->body);
+        self::assertSame('<definitions/>', $this->transport($curl)->get('https://ws/?wsdl', 3)->body);
     }
 
     /**

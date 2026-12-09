@@ -54,7 +54,7 @@ class AdapterTest extends TestCase
         ], $calls);
     }
 
-    public function testTheClientIsBuiltWithTheTimeoutAndTheLocalWsdl(): void
+    public function testTheClientIsBuiltWithTheTimeoutTheLocalWsdlAndTheHttpsEndpoint(): void
     {
         $this->adapter(7)->authenticate(self::CREDENTIALS);
 
@@ -63,6 +63,7 @@ class AdapterTest extends TestCase
         self::assertSame('/var/tradetracker/merchant.wsdl', $this->created[0]['wsdl']);
         self::assertSame(7, $this->created[0]['options']['connection_timeout']);
         self::assertTrue($this->created[0]['options']['exceptions']);
+        self::assertSame('https://ws.tradetracker.com/soap/merchant', $this->created[0]['options']['location']);
     }
 
     public function testOneSetOfCredentialsAuthenticatesOncePerRequest(): void

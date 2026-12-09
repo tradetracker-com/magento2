@@ -43,8 +43,6 @@ class AdminResourceTest extends TestCase
         'Feed\Progress' => self::CONFIG,
         'Log\Stream' => self::CONFIG,
         'Transaction\Tab' => self::SALES_VIEW,
-        'VersionCheck\Changelog' => self::CONFIG,
-        'VersionCheck\Index' => self::CONFIG,
     ];
 
     /**

@@ -185,7 +185,7 @@ bin/magento tradetracker:feed:generate
 ## Meer Hulp Nodig?
 
 **Documentatie:**
-- [Alle Help Artikelen](https://www.magmodules.nl/help/magento2-tradetracker-feed-and-pixel.html) - Compleet documentatie overzicht
+- [Alle Help Artikelen](https://www.magmodules.nl/help/magento2-tradetracker-plugin.html) - Compleet documentatie overzicht
 
 **Support:**
 - [Contact Opnemen](https://www.magmodules.nl/support) - Hulp van ons team

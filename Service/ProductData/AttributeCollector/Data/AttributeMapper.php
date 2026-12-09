@@ -202,7 +202,7 @@ class AttributeMapper extends AbstractDataCollector
                     $item['value'] = $this->getMediaUrl($this->store, $item['value']);
                 }
                 $this->result[$relations[$item['attribute_id']]][$item['entity_id']] =
-                    str_replace(["\r", "\n"], '', (string)$item['value']);
+                    $this->flattenLineBreaks((string)$item['value']);
             }
         }
 
@@ -224,6 +224,26 @@ class AttributeMapper extends AbstractDataCollector
                 $this->result[$static][$item[$this->linkField]] = $item[$static];
             }
         }
+    }
+
+    /**
+     * Keep a value on one line without gluing the words on either side of a break together.
+     *
+     * Removing the breaks outright turned "</li>\n<li>" and "end.\nNext" into "frameShips" and
+     * "end.Next" wherever the markup itself did not separate the two, as in Page Builder's
+     * encoded "HTML Code" element or a plain-text attribute.
+     *
+     * @param string $value
+     * @return string
+     */
+    private function flattenLineBreaks(string $value): string
+    {
+        if (!str_contains($value, "\n") && !str_contains($value, "\r")) {
+            return $value;
+        }
+
+        // Trimmed, because a break at either end separates nothing: "Nike\n" is "Nike".
+        return trim(preg_replace('/[ \t]*(?:\r\n|\r|\n)[ \t\r\n]*/', ' ', $value) ?? $value);
     }
 
     private function adjustTaxClassLabels(): void

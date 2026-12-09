@@ -87,7 +87,7 @@ Your Magento store is now connected to TradeTracker. Products sync via the feed,
 ## Need More Help?
 
 **Documentation:**
-- [All Help Articles](https://www.magmodules.eu/help/magento2-tradetracker-feed-and-pixel.html) - Complete documentation overview
+- [All Help Articles](https://www.magmodules.eu/help/magento2-tradetracker-plugin.html) - Complete documentation overview
 
 **Support:**
 - [Contact Support](https://www.magmodules.eu/support) - Get help from our team

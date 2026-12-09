@@ -1,6 +1,6 @@
 # Feed Vereisten
 
-Vereiste en aanbevolen productattributen voor uw [TradeTracker](https://www.magmodules.nl/magento2-tradetracker-feed-and-pixel.html) productfeed. Deze gids legt uit wat TradeTracker verwacht en hoe u elk attribuut configureert in de extensie.
+Vereiste en aanbevolen productattributen voor uw [TradeTracker](https://www.magmodules.nl/magento2-tradetracker-plugin.html) productfeed. Deze gids legt uit wat TradeTracker verwacht en hoe u elk attribuut configureert in de extensie.
 
 ---
 
@@ -174,7 +174,7 @@ Voordat u uw feed indient:
 ## Meer Hulp Nodig?
 
 **Documentatie:**
-- [Alle Help Artikelen](https://www.magmodules.nl/help/magento2-tradetracker-feed-and-pixel.html) - Compleet documentatie overzicht
+- [Alle Help Artikelen](https://www.magmodules.nl/help/magento2-tradetracker-plugin.html) - Compleet documentatie overzicht
 
 **Support:**
 - [Contact Opnemen](https://www.magmodules.nl/support) - Hulp van ons team

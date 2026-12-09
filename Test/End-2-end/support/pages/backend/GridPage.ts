@@ -17,8 +17,8 @@ export default class GridPage {
 
   async open(route: string): Promise<void> {
     await this.page.goto(adminUrl(route));
-    await this.page.waitForLoadState('networkidle');
-    // The grid arrives with its own data request, long after the admin's pollers have settled.
+    // The grid arrives with its own data request; waiting for it to be on screen is the signal,
+    // where networkidle waits for pollers that never stop.
     await expect(this.page.locator('[data-role="grid-wrapper"]').first()).toBeVisible({ timeout: 30_000 });
     await expect(this.page.locator('body')).not.toContainText(MAGENTO_ERROR);
     await this.settled();
@@ -44,8 +44,17 @@ export default class GridPage {
     }
   }
 
+  /**
+   * Wait for the grid to be done, not for the page to go quiet.
+   *
+   * This waited on networkidle first, which the admin never really reaches: a bookmark save follows
+   * every grid action and the page keeps polling, so Playwright's 500ms of silence arrived seconds
+   * after the rows were already on screen. Measured on a price history grid: the render request
+   * answered in 121ms and the loading mask was gone after 609ms, while each filter in the baseline
+   * cost 5 to 11 seconds. With 39 filter and sort actions in one grid spec that was minutes of
+   * nothing, enough to run the spec into its own timeout.
+   */
   async settled(): Promise<void> {
-    await this.timed('networkidle', this.page.waitForLoadState('networkidle', { timeout: 30_000 }));
     await expect(this.page.locator('.admin__data-grid-loading-mask:visible')).toHaveCount(0, { timeout: 30_000 });
   }
 
@@ -134,7 +143,8 @@ export default class GridPage {
   async openFilters(): Promise<void> {
     const panel = this.page.locator('.admin__data-grid-filters-wrap:visible');
     if (!(await panel.count()) || !(await panel.isVisible())) {
-      await this.page.locator('.admin__data-grid-header:visible button[data-action="grid-filter-expand"]').first().click();
+      // Bounded: a grid that answered its last request with an error has no header to click
+      await this.page.locator('.admin__data-grid-header:visible button[data-action="grid-filter-expand"]').first().click({ timeout: 10_000 });
     }
     await expect(this.page.locator('.admin__data-grid-filters-wrap:visible')).toBeVisible();
   }
@@ -143,20 +153,29 @@ export default class GridPage {
   async filter(column: GridColumn, value: string | { from?: string; to?: string }): Promise<void> {
     await this.openFilters();
     const filters = this.page.locator('.admin__data-grid-filters:visible');
+    // Bounded: an input that is not on the page (a date column declared with a text filter has no
+    // input of that name) must fail this step, not wait out the whole run.
+    const step = { timeout: 10_000 };
     if (typeof value === 'object') {
-      if (value.from !== undefined) await filters.locator(`input[name="${column.name}[from]"]`).fill(value.from);
-      if (value.to !== undefined) await filters.locator(`input[name="${column.name}[to]"]`).fill(value.to);
+      if (value.from !== undefined) await filters.locator(`input[name="${column.name}[from]"]`).fill(value.from, step);
+      if (value.to !== undefined) await filters.locator(`input[name="${column.name}[to]"]`).fill(value.to, step);
     } else if (column.filter === 'select') {
       const native = filters.locator(`select[name="${column.name}"]`);
       if (await native.count()) {
-        await native.selectOption({ label: value });
+        // Same as filterFirstOption: find the option by its trimmed text, select it by value.
+        const options = await native.locator('option').evaluateAll((els) => els.map((o) => ({ value: (o as HTMLOptionElement).value, label: (o as HTMLOptionElement).text.trim() })));
+        const match = options.find((o) => o.label === value);
+        if (!match) {
+          throw new Error(`${column.name}: no option "${value}" in [${options.map((o) => o.label).join(', ')}]`);
+        }
+        await native.selectOption(match.value, step);
       } else {
         const field = filters.locator('.admin__form-field').filter({ has: this.page.locator('label', { hasText: new RegExp(`^\\s*${escape(column.label)}\\s*$`) }) }).first();
         await field.locator('.admin__action-multiselect').click();
         await field.locator('.admin__action-multiselect-menu-inner-item', { hasText: new RegExp(`^\\s*${escape(value)}\\s*$`) }).first().click();
       }
     } else {
-      await filters.locator(`input[name="${column.name}"]`).fill(value);
+      await filters.locator(`input[name="${column.name}"]`).fill(value, step);
     }
     await this.reloading(`apply ${column.name}`, () =>
       this.page.locator('.admin__data-grid-filters-wrap:visible button[data-action="grid-filter-apply"]').click()
@@ -184,8 +203,12 @@ export default class GridPage {
     let exact = true;
     if (await native.count()) {
       const options = await native.locator('option').evaluateAll((els) => els.map((o) => ({ value: (o as HTMLOptionElement).value, label: (o as HTMLOptionElement).text.trim() })));
-      label = options.find((o) => o.value !== '')!.label;
-      await native.selectOption({ label });
+      const first = options.find((o) => o.value !== '')!;
+      label = first.label;
+      // By value, never by label: a store select indents its options ("    Default Store View"
+      // under its website), the trimmed label matches no option text, and selectOption() with no
+      // timeout then waits out the whole test in silence. That was the ten minute grid.
+      await native.selectOption(first.value, { timeout: 10_000 });
     } else {
       const field = filters.locator('.admin__form-field').filter({ has: this.page.locator('label', { hasText: new RegExp(`^\\s*${escape(column.label)}\\s*$`) }) }).first();
       if (!(await field.count()) || !(await field.isVisible())) return null;

@@ -6,7 +6,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@playwright/test": "^1.47.2",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.7.4",
     "fast-xml-parser": "^5.7.0",
     "typescript": "^5.9.3"

@@ -1,6 +1,6 @@
 # General Configuration
 
-Complete reference for [TradeTracker](https://www.magmodules.eu/magento2-tradetracker-feed-and-pixel.html) General settings including credentials, conversion pixel, DirectLinking, and debug options.
+Complete reference for [TradeTracker](https://www.magmodules.eu/magento2-tradetracker-plugin.html) General settings including credentials, conversion pixel, DirectLinking, and debug options.
 
 **Location:** Stores > Configuration > TradeTracker > General
 
@@ -182,7 +182,7 @@ Click the **Download Log** button in the admin to retrieve log files directly.
 ## Need More Help?
 
 **Documentation:**
-- [All Help Articles](https://www.magmodules.eu/help/magento2-tradetracker-feed-and-pixel.html) - Complete documentation overview
+- [All Help Articles](https://www.magmodules.eu/help/magento2-tradetracker-plugin.html) - Complete documentation overview
 
 **Support:**
 - [Contact Support](https://www.magmodules.eu/support) - Get help from our team

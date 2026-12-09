@@ -15,48 +15,53 @@ Baseline for every admin route the module has: a bare request (no parameters, no
 7. admin routes › /admin/tradetracker/feed/progress/ answers a bare request without an exception
 8. admin routes › /admin/tradetracker/log/stream/ answers a bare request without an exception
 9. admin routes › /admin/tradetracker/transaction/tab/ answers a bare request without an exception
-10. admin routes › /admin/tradetracker/versionCheck/changelog/ answers a bare request without an exception
-11. admin routes › /admin/tradetracker/versionCheck/index/ answers a bare request without an exception
 
 ## Everything Off (`baseline/everything-off.spec.ts`)
 
 The counterpart of "everything on": every Yes/No switch of the module off, saved through the admin form and read back, and then the CLI commands, cron jobs, the module's own work and its admin pages still run without an exception. A disabled module has to be as quiet as an enabled one.
 
-12. everything off › section tradetracker_general saves with every switch off and every value lands in core_config_data
-13. everything off › section tradetracker_feed saves with every switch off and every value lands in core_config_data
-14. everything off › the module's own work, every CLI command and every cron job run with everything off
+10. everything off › section tradetracker_general saves with every switch off and every value lands in core_config_data
+11. everything off › section tradetracker_feed saves with every switch off and every value lands in core_config_data
+12. everything off › the module's own work, every CLI command and every cron job run with everything off
 
 ## Everything On (`baseline/everything-on.spec.ts`)
 
 The baseline: every configuration field of the module set to its "everything on" value through the admin form, section by section, with the success message, no JS errors of our own and a read-back of every value from core_config_data. Three fields used to be set in CI; this sets all.
 
-15. everything on › section tradetracker_general saves with every option on and every value lands in core_config_data
-16. everything on › section tradetracker_feed saves with every option on and every value lands in core_config_data
-17. everything on › the module still does its own work with everything on
-18. everything on › every CLI command runs with everything on and refuses with an unknown option
-19. everything on › every cron job runs with everything on
+13. everything on › section tradetracker_general saves with every option on and every value lands in core_config_data
+14. everything on › section tradetracker_feed saves with every option on and every value lands in core_config_data
+15. everything on › the module still does its own work with everything on
+16. everything on › every CLI command runs with everything on and refuses with an unknown option
+17. everything on › every cron job runs with everything on
 
 ## Grids (`baseline/grids.spec.ts`)
 
 Baseline for every admin grid the module declares: it loads without errors, every filterable column filters (a value taken from the first row hits, an impossible value misses), every sortable column sorts both ways, and the Columns control hides and shows a column. The grids and their columns come from the ui_component XML, so a new column is covered the moment it is added.
 
-20. grids › every listing the module ships declares filters and mass actions
+18. grids › every listing the module ships declares filters and mass actions
 
 ## Config Scopes (`admin/config-scopes.spec.ts`)
 
 Every configuration section of the module opens at every scope. The baseline saves and reads the sections at Default Config only; the store view scope has its own code paths (the request hands the store over as a string) and the DirectLinking comment died on one of them with a TypeError, which took every [store view] field of the General section with it.
 
-21. configuration sections at every scope › tradetracker_general opens at website 1 without an exception
-22. configuration sections at every scope › tradetracker_general opens at store view 1 without an exception
-23. configuration sections at every scope › tradetracker_feed opens at website 1 without an exception
-24. configuration sections at every scope › tradetracker_feed opens at store view 1 without an exception
+19. configuration sections at every scope › tradetracker_general opens at website 1 without an exception
+20. configuration sections at every scope › tradetracker_general opens at store view 1 without an exception
+21. configuration sections at every scope › tradetracker_feed opens at website 1 without an exception
+22. configuration sections at every scope › tradetracker_feed opens at store view 1 without an exception
 
 ## Feed Progress (`admin/feed-progress.spec.ts`)
 
 Generating a feed from the configuration page used to navigate to the Generate action, so the merchant stared at a spinner for as long as the catalogue took. The run now happens over AJAX while the row polls the progress endpoint: the page stays, the bar fills, and the result lands in a page message after the reload.
 
-25. Feed generation from the configuration page › generating keeps the page and reports the run in the row
-26. Feed generation from the configuration page › the progress endpoint answers for the store it is asked about
+23. Feed generation from the configuration page › generating keeps the page and reports the run in the row
+24. Feed generation from the configuration page › the progress endpoint answers for the store it is asked about
+
+## Log Viewer (`admin/log-viewer.spec.ts`)
+
+The Debug Log and Error Log buttons show the last log lines in a modal. A log line is text: it carries exception messages and answers of the TradeTracker API, so markup inside a line must be shown as it was written and never become part of the page.
+
+25. log viewer on the configuration page › a debug log line with markup is shown as text
+26. log viewer on the configuration page › a error log line with markup is shown as text
 
 ## Order Transactions (`admin/order-transactions.spec.ts`)
 
