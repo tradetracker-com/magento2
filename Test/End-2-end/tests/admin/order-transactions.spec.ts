@@ -5,6 +5,7 @@
 
 import { test, expect, Page } from '@playwright/test';
 import { adminUrl } from 'Helpers/AdminUrl';
+import { gotoSettled } from 'Helpers/gotoSettled';
 import TradeTrackerApi, { TestOrder } from 'Services/TradeTrackerApi';
 
 const api = new TradeTrackerApi();
@@ -66,8 +67,13 @@ test.describe('TradeTracker Conversion on the order page', () => {
     return order;
   }
 
+  /**
+   * Opens the order and waits for the page's own requests. The order page loads its grids and the
+   * notifications over AJAX; a request that is still open when the order is cancelled writes the
+   * admin session back after the cancellation did, and the success message is gone.
+   */
   async function openOrder(page: Page, order: TestOrder): Promise<void> {
-    await page.goto(adminUrl(`/admin/sales/order/view/order_id/${order.orderId}/`));
+    await gotoSettled(page, adminUrl(`/admin/sales/order/view/order_id/${order.orderId}/`));
     await expect(page.locator('#sales_order_view_tabs')).toBeVisible();
   }
 
